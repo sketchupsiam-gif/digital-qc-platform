@@ -1,0 +1,74 @@
+version: '3.8'
+
+services:
+  # 1. Database Service
+  db:
+    container_name: qc-db
+    image: mysql:8.0
+    command: --default-authentication-plugin=mysql_native_password
+    restart: always
+    environment:
+      MYSQL_ROOT_PASSWORD: 1234
+      MYSQL_DATABASE: PCSGH
+      MYSQL_USER: jek
+      MYSQL_PASSWORD: 1234
+    ports:
+      - "9906:3306"
+    volumes:
+      - ./db_data:/var/lib/mysql
+    networks:
+      - qc-network
+
+  # 2. Backend Service (PHP API)
+  backend:
+    container_name: qc-backend
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    restart: always
+    depends_on:
+      - db
+    volumes:
+      - ./backend/src:/var/www/html # Sync Code PHP แก้ไขแล้วเปลี่ยนทันที
+    ports:
+      - "8080:80" # เข้าผ่าน http://localhost:8080
+    networks:
+      - qc-network
+
+  # 3. Frontend Service (Web Interface)
+  frontend:
+    container_name: qc-frontend
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    restart: always
+    volumes:
+      - ./frontend/src:/usr/share/nginx/html # Sync หน้าเว็บ แก้ไขแล้วเปลี่ยนทันที
+    ports:
+      - "3000:80" # เข้าผ่าน http://localhost:3000
+    networks:
+      - qc-network
+
+  # 4. Tool: PhpMyAdmin (Database Management)
+  phpmyadmin:
+    container_name: qc-pma
+    image: phpmyadmin:latest
+    restart: always
+    depends_on:
+      - db
+    environment:
+      PMA_HOST: db
+      PMA_USER: root
+      PMA_PASSWORD: 1234
+    ports:
+      - "8000:80"
+    networks:
+      - qc-network
+
+# สร้าง Network ให้ทุกตัวมองเห็นกัน
+networks:
+  qc-network:
+    driver: bridge
+
+volumes:
+  db_data:

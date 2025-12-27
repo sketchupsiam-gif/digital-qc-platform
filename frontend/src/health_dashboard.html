@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dynamic Health Dashboard</title>
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#0d6efd">
+    <link rel="apple-touch-icon" href="assets/icons/icon-192.png">
+    <link href="assets/css/bootstrap.min.css" rel="stylesheet">
+    
+    <style>
+        @font-face {
+            font-family: 'Sarabun';
+            src: url('assets/fonts/sarabun-v12-thai-regular.woff2') format('woff2');
+        }
+        body { background-color: #f8f9fa; font-family: 'Sarabun', sans-serif; }
+        .card-stat { border: none; border-radius: 12px; box-shadow: 0 2px 10px rgba(0,0,0,0.05); transition: transform 0.2s; }
+        .card-stat:hover { transform: translateY(-5px); }
+        .chart-container { background: white; border-radius: 15px; padding: 20px; box-shadow: 0 4px 15px rgba(0,0,0,0.05); }
+        .control-panel { background: white; border-radius: 15px; padding: 20px; box-shadow: 0 2px 10px rgba(0,0,0,0.05); margin-bottom: 20px; }
+        .btn-check:checked + .btn-outline-primary, 
+        .btn-check:checked + .btn-outline-success, 
+        .btn-check:checked + .btn-outline-danger, 
+        .btn-check:checked + .btn-outline-info { color: white; }
+        .btn-sm-custom { font-size: 0.85rem; margin-bottom: 5px; }
+        
+        /* Loading Overlay */
+        #loadingSpinner { display: flex; justify-content: center; align-items: center; height: 200px; }
+    </style>
+</head>
+<body>
+
+<nav class="navbar navbar-expand-lg navbar-dark bg-primary mb-4 shadow-sm">
+    <div class="container">
+        <a class="navbar-brand fw-bold" href="#">📊 Health Dashboard</a>
+        <div class="d-flex gap-2">
+            <button class="btn btn-outline-light fw-bold" onclick="loadHealthData()">🔄 Refresh</button>
+            <a href="add_weight.html" class="btn btn-light text-primary fw-bold">+ บันทึกข้อมูล</a>
+        </div>
+    </div>
+</nav>
+
+<div class="container mb-5">
+    
+    <div id="latestStatsContainer" class="row g-3 mb-4">
+        <div class="col-12 text-center text-muted py-4">กำลังโหลดข้อมูล...</div>
+    </div>
+
+    <div class="control-panel">
+        <h6 class="mb-3 text-muted fw-bold">⚙️ เลือกข้อมูลที่ต้องการแสดงบนกราฟ</h6>
+        <div class="row" id="checkbox-container"></div>
+    </div>
+
+    <div class="chart-container">
+        <div id="loadingSpinner" class="text-primary">
+            <div class="spinner-border" role="status"></div>
+        </div>
+        <canvas id="mainChart" height="120" style="display:none;"></canvas>
+    </div>
+
+</div>
+
+<div class="modal fade" id="detailModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header bg-primary text-white">
+                <h5 class="modal-title">รายละเอียดวันที่ <span id="modalDate"></span></h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="row g-3" id="modalContent"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="assets/js/bootstrap.bundle.min.js"></script>
+<script src="assets/js/chart.js"></script> <script>
+    // --- CONFIGURATION ---
+    const API_URL = 'http://192.168.43.84:8080/api/get_health_data.php'; 
+    let dbData = [];
+    let myChart = null;
+
+    // Config ของตัวแปรต่างๆ
+    const metrics = {
+        'weight_kg': { label: 'น้ำหนัก (kg)', color: '#0d6efd', axis: 'y', checked: true },
+        'muscle_mass_kg': { label: 'มวลกล้ามเนื้อ (kg)', color: '#198754', axis: 'y', checked: true },
+        'body_fat_percent': { label: '% ไขมัน', color: '#dc3545', axis: 'y1', checked: true },
+        'protein_percent': { label: '% โปรตีน', color: '#0dcaf0', axis: 'y1', checked: false },
+        'muscle_percent': { label: '% กล้ามเนื้อ', color: '#20c997', axis: 'y1', checked: false },
+        'visceral_fat_level': { label: 'ไขมันช่องท้อง', color: '#fd7e14', axis: 'y1', checked: false },
+        'bmi': { label: 'BMI', color: '#ffc107', axis: 'y1', checked: false },
+        'bmr_kcal': { label: 'BMR (Kcal)', color: '#e83e8c', axis: 'y', checked: false },
+        'body_age': { label: 'อายุร่างกาย', color: '#6610f2', axis: 'y', checked: false },
+        'body_score': { label: 'คะแนนร่างกาย', color: '#d63384', axis: 'y', checked: false },
+    };
+
+    // --- MAIN FUNCTION ---
+    async function loadHealthData() {
+        try {
+            // โชว์ Loading
+            document.getElementById('loadingSpinner').style.display = 'flex';
+            document.getElementById('mainChart').style.display = 'none';
+
+            const response = await fetch(API_URL);
+            const result = await response.json();
+
+            if(result.status === 'success') {
+                dbData = result.data;
+                renderLatestStats(result.latest);
+                renderCheckboxes();
+                initChart();
+                
+                // ซ่อน Loading โชว์กราฟ
+                document.getElementById('loadingSpinner').style.display = 'none';
+                document.getElementById('mainChart').style.display = 'block';
+            } else {
+                alert("Error: " + result.message);
+            }
+        } catch (error) {
+            console.error(error);
+            alert("ไม่สามารถเชื่อมต่อ API ได้");
+        }
+    }
+
+    // --- 1. แสดงการ์ดข้อมูลล่าสุด ---
+    function renderLatestStats(latest) {
+        const container = document.getElementById('latestStatsContainer');
+        if(!latest) {
+            container.innerHTML = '<div class="col-12 text-center">ไม่พบข้อมูล</div>';
+            return;
+        }
+
+        // สร้างการ์ด 4 ใบหลัก
+        const cards = [
+            { label: 'น้ำหนักล่าสุด', val: latest.weight_kg, unit: 'kg', color: 'text-primary' },
+            { label: 'มวลกล้ามเนื้อ', val: latest.muscle_mass_kg, unit: 'kg', color: 'text-success' },
+            { label: '% ไขมัน', val: latest.body_fat_percent, unit: '%', color: 'text-danger' },
+            { label: 'คะแนนร่างกาย', val: latest.body_score, unit: '', color: 'text-info' }
+        ];
+
+        let html = '';
+        cards.forEach(c => {
+            html += `
+                <div class="col-6 col-md-3">
+                    <div class="card card-stat p-3 text-center">
+                        <small class="text-muted">${c.label}</small>
+                        <h3 class="fw-bold ${c.color}">${c.val || '-'} <span class="fs-6 text-muted">${c.unit}</span></h3>
+                    </div>
+                </div>
+            `;
+        });
+        container.innerHTML = html;
+    }
+
+    // --- 2. สร้าง Checkbox ---
+    function renderCheckboxes() {
+        const container = document.getElementById('checkbox-container');
+        container.innerHTML = '';
+        
+        for (const [key, config] of Object.entries(metrics)) {
+            const isChecked = config.checked ? 'checked' : '';
+            let btnClass = config.axis === 'y' ? 'btn-outline-primary' : 'btn-outline-danger';
+
+            const div = document.createElement('div');
+            div.className = 'col-6 col-md-3 col-lg-2';
+            div.innerHTML = `
+                <input type="checkbox" class="btn-check metric-toggle" id="btn-${key}" value="${key}" ${isChecked}>
+                <label class="btn ${btnClass} w-100 btn-sm-custom" for="btn-${key}">${config.label}</label>
+            `;
+            container.appendChild(div);
+        }
+
+        // ผูก Event listener
+        document.querySelectorAll('.metric-toggle').forEach(box => {
+            box.addEventListener('change', updateChartData);
+        });
+    }
+
+    // --- 3. เริ่มต้นและอัปเดตกราฟ ---
+    function initChart() {
+        const ctx = document.getElementById('mainChart').getContext('2d');
+        const labels = dbData.map(item => new Date(item.record_datetime).toLocaleDateString('th-TH', { day: 'numeric', month: 'short' }));
+
+        if(myChart) myChart.destroy();
+
+        myChart = new Chart(ctx, {
+            type: 'line',
+            data: { labels: labels, datasets: [] },
+            options: {
+                responsive: true,
+                interaction: { mode: 'index', intersect: false },
+                scales: {
+                    y: { type: 'linear', display: true, position: 'left', title: { display: true, text: 'Kg / คะแนน' } },
+                    y1: { type: 'linear', display: true, position: 'right', grid: { drawOnChartArea: false }, title: { display: true, text: '%' } }
+                },
+                onClick: (e) => {
+                    const points = myChart.getElementsAtEventForMode(e, 'index', { intersect: false }, true);
+                    if (points.length) showModalDetails(points[0].index);
+                }
+            }
+        });
+
+        updateChartData(); // โหลดข้อมูลใส่กราฟครั้งแรก
+    }
+
+    function updateChartData() {
+        const selectedMetrics = document.querySelectorAll('.metric-toggle:checked');
+        const newDatasets = [];
+
+        selectedMetrics.forEach(checkbox => {
+            const key = checkbox.value;
+            const config = metrics[key];
+            const dataPoints = dbData.map(item => item[key]);
+
+            newDatasets.push({
+                label: config.label,
+                data: dataPoints,
+                borderColor: config.color,
+                backgroundColor: config.color,
+                borderWidth: 2,
+                tension: 0.3,
+                yAxisID: config.axis,
+                pointRadius: 3
+            });
+        });
+
+        myChart.data.datasets = newDatasets;
+        myChart.update();
+    }
+
+    // --- 4. Modal Logic ---
+    function showModalDetails(index) {
+        if (!dbData[index]) return;
+        const item = dbData[index];
+        const dateObj = new Date(item.record_datetime);
+        
+        document.getElementById('modalDate').innerText = dateObj.toLocaleDateString('th-TH', { 
+            year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute:'2-digit' 
+        });
+
+        let html = '';
+        for (const [key, config] of Object.entries(metrics)) {
+            if(item[key] !== undefined && item[key] !== null) {
+                html += `
+                    <div class="col-6 col-md-4 border-bottom pb-2 mb-2">
+                        <small class="text-muted d-block">${config.label}</small>
+                        <span class="fs-5 fw-bold" style="color:${config.color}">${item[key]}</span>
+                    </div>
+                `;
+            }
+        }
+        document.getElementById('modalContent').innerHTML = html;
+        new bootstrap.Modal(document.getElementById('detailModal')).show();
+    }
+
+    // Run เมื่อเปิดหน้าเว็บ
+    loadHealthData();
+</script>
+
+</body>
+</html>

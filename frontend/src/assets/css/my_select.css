@@ -1,0 +1,71 @@
+:root{
+    --sk-sel-color:#000;
+    --sk-sel-font-weight: 400;
+    --sk-sel-border-color:lightgray;
+    --sk-sel-border-style: solid;
+    --sk-sel-border-width: 1px;
+    --sk-sel-border-radius: 0.4rem;
+    --sk-sel-padding: 0.1rem 0.1rem;
+    --sk-sel-font-size: clamp(0.5rem, 0.8vw, 1rem);
+    --sk-sel-text-align-C: center;
+    --sk-sel-text-align-L: left;
+    --sk-sel-text-align-R: right;
+    --sk-sel-text-decoration: none;
+    --sk-sel-vertical-align: middle;
+    --sk-sel-cursor: pointer;
+    --sk-sel-line-height: 1.5;
+    --sk-sel-user-select: none;
+    --sk-sel-color-bg: none;
+    --sk-sel-hover-border-width: 2px;
+    
+    
+
+    /*---- sk-sel-default ----*/
+    --sk-sel-default-color: #808080;
+
+    /*---- sk-sel-primary ----*/
+    --sk-sel-primary-color: #008ae6;
+    --sk-sel-primary-hover-border-color: #008ae6;
+    --sk-sel-primary-height: 1.75rem;
+
+
+    /*---- sk-text ----*/
+    --sk-sel-color: #000;
+
+    /*---- sk-sel-default ----*/
+    --sk-text-default-color: #808080;
+}
+
+.sk-sel-default {
+    color: var(--sk-sel-default-color);
+}
+
+.sk-sel-primary {
+    background-color: var(--sk-sel-color-bg);
+    color: var(--sk-sel-primary-color);
+    font-weight: var(--sk-sel-font-weight);
+    border-color: var(--sk-sel-border-color);
+    border-style: var(--sk-sel-border-style);
+    border-width: var(--sk-sel-border-width);
+    border-radius: var(--sk-sel-border-radius);
+    font-size: var(--sk-sel-font-size);
+    text-align: var(--sk-sel-text-align-L);
+    text-decoration: var(--sk-sel-text-decoration);
+    vertical-align: var(--sk-sel-vertical-align);
+    line-height: var(--sk-sel-line-height);
+    height: var(--sk-sel-primary-height);
+}
+
+.sk-sel-primary:hover {
+    border-color: var(--sk-sel-primary-hover-border-color);
+    border-width: var(--sk-sel-hover-border-width);
+}
+
+
+.sk-text-default {
+    color: var(--sk-text-default-color);
+    font-weight: var(--sk-sel-font-weight);
+    font-size: var(--sk-sel-font-size);
+}
+
+

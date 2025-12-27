@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Digital QC Platform</title>
+    <link rel="stylesheet" href="assets/css/bootstrap.min.css">
+    <style>
+        @font-face {
+            font-family: 'Sarabun';
+            src: url('assets/fonts/sarabun-v12-thai-regular.woff2') format('woff2');
+        }
+        body { font-family: 'Sarabun', sans-serif; background-color: #f8f9fa; }
+    </style>
+</head>
+<body>
+    
+    <nav class="navbar navbar-dark bg-primary mb-4">
+        <div class="container">
+            <span class="navbar-brand mb-0 h1">🏭 PCSGH - Digital QC</span>
+        </div>
+    </nav>
+
+    <div class="container">
+        <div class="card shadow-sm">
+            <div class="card-header bg-white d-flex justify-content-between align-items-center">
+                <h5 class="mb-0 text-primary">รายการตรวจสอบล่าสุด (QC Logs)</h5>
+                <button class="btn btn-success btn-sm" onclick="loadQCData()">🔄 รีเฟรชข้อมูล</button>
+            </div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-hover table-bordered">
+                        <thead class="table-light">
+                            <tr>
+                                <th>#</th>
+                                <th>ชื่อชิ้นงาน</th>
+                                <th>Batch No.</th>
+                                <th>ผู้ตรวจสอบ</th>
+                                <th>สถานะ</th>
+                                <th>หมายเหตุ</th>
+                                <th>เวลาบันทึก</th>
+                            </tr>
+                        </thead>
+                        <tbody id="qc-table-body">
+                            <tr><td colspan="7" class="text-center">กำลังโหลดข้อมูล...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="assets/js/bootstrap.bundle.min.js"></script>
+    
+    <script>
+        // ฟังก์ชันดึงข้อมูลจาก API
+        async function loadQCData() {
+            const tableBody = document.getElementById('qc-table-body');
+            
+            try {
+                // เรียก API ที่เราเพิ่งสร้าง
+                const response = await fetch('http://localhost:8080/api/get_qc_logs.php');
+                const data = await response.json();
+                
+                tableBody.innerHTML = ''; // ล้างข้อมูลเก่า
+
+                if (data.records) {
+                    data.records.forEach(item => {
+                        // กำหนดสีป้ายสถานะ (Badge)
+                        let statusBadge = '';
+                        if(item.qc_status === 'PASS') statusBadge = '<span class="badge bg-success">ผ่าน</span>';
+                        else if(item.qc_status === 'FAIL') statusBadge = '<span class="badge bg-danger">ไม่ผ่าน</span>';
+                        else statusBadge = '<span class="badge bg-warning text-dark">รอตรวจสอบ</span>';
+
+                        const row = `
+                            <tr>
+                                <td>${item.id}</td>
+                                <td><strong>${item.part_name}</strong></td>
+                                <td>${item.batch_no}</td>
+                                <td>${item.inspector}</td>
+                                <td>${statusBadge}</td>
+                                <td>${item.remark || '-'}</td>
+                                <td>${item.created_at}</td>
+                            </tr>
+                        `;
+                        tableBody.innerHTML += row;
+                    });
+                } else {
+                    tableBody.innerHTML = '<tr><td colspan="7" class="text-center">ไม่พบข้อมูล</td></tr>';
+                }
+
+            } catch (error) {
+                console.error('Error:', error);
+                tableBody.innerHTML = `<tr><td colspan="7" class="text-center text-danger">เกิดข้อผิดพลาด: ${error.message}</td></tr>`;
+            }
+        }
+
+        // โหลดข้อมูลทันทีเมื่อเปิดหน้าเว็บ
+        loadQCData();
+    </script>
+</body>
+</html>
